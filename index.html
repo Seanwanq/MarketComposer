@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Composer · 摊位布局模拟器</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+
+  <!-- ░░ 左侧：物品库 ░░ -->
+  <aside id="left" class="panel">
+    <header class="panel-head">
+      <h1>Market<span>Composer</span></h1>
+      <p class="sub">摊位布局模拟器</p>
+    </header>
+
+    <div class="field">
+      <input id="search" type="search" placeholder="搜索物品… (桌子 / 架 / 灯 / sign)">
+    </div>
+
+    <nav id="cats" class="cats"></nav>
+    <div id="catalog" class="catalog"></div>
+
+    <div class="panel-foot">
+      <button id="btn-new-item" class="btn ghost full">＋ 自定义物品（淘宝截图）</button>
+    </div>
+  </aside>
+
+  <!-- ░░ 中间：3D 视口 ░░ -->
+  <main id="stage">
+    <canvas id="c"></canvas>
+
+    <div id="toolbar" class="toolbar">
+      <div class="group" id="views">
+        <button data-view="persp" class="active" title="自由视角">自由</button>
+        <button data-view="plan" title="俯视平面图">平面</button>
+        <button data-view="customer" title="客人站在摊前 1.2m，视高 1.65m">客人视角</button>
+        <button data-view="aisle" title="客人从过道侧面走来">过道</button>
+      </div>
+      <div class="sep"></div>
+      <div class="group" id="modes">
+        <button data-m="translate" class="active" title="移动 (W)：拖三轴箭头">移动</button>
+        <button data-m="rotate" title="旋转 (E)：拖旋转环">旋转</button>
+        <button data-m="scale" title="缩放 (R)：拖方块改尺寸">缩放</button>
+        <button id="btn-space" title="世界坐标 / 物体自身坐标 (Q)">世界</button>
+      </div>
+      <div class="sep"></div>
+      <div class="group">
+        <button id="btn-snap" class="active" title="5cm 网格吸附">吸附</button>
+        <button id="btn-grid" class="active" title="显示网格">网格</button>
+        <button id="btn-neighbors" class="active" title="显示左右邻摊">邻摊</button>
+        <button id="btn-canopy" title="显示 3×3m 帐篷">帐篷</button>
+      </div>
+      <div class="sep"></div>
+      <div class="group">
+        <button id="btn-trackpad" class="active" title="触控板：双指平移 · 捏合缩放。关掉则滚轮缩放">触控板</button>
+        <button id="btn-reset" title="视角回正">⌖</button>
+      </div>
+      <div class="sep"></div>
+      <div class="group">
+        <button id="btn-undo" title="撤销 ⌘Z">↶</button>
+        <button id="btn-redo" title="重做 ⇧⌘Z">↷</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="group">
+        <button id="btn-advice" class="primary">🔍 分析布局</button>
+      </div>
+    </div>
+
+    <div id="hud" class="hud"></div>
+
+    <div id="bottombar" class="bottombar">
+      <label>摊位 宽 <input id="stall-w" type="number" min="60" max="600" step="10" value="200"> cm</label>
+      <label>深 <input id="stall-d" type="number" min="60" max="400" step="10" value="150"> cm</label>
+      <div class="sep"></div>
+      <select id="preset" title="载入参照方案"><option value="">参照方案…</option></select>
+      <select id="layout-list" title="已保存的布局"></select>
+      <button id="btn-save" class="btn">保存</button>
+      <button id="btn-saveas" class="btn ghost">另存</button>
+      <button id="btn-export" class="btn ghost">导出 JSON</button>
+      <button id="btn-import" class="btn ghost">导入</button>
+      <button id="btn-clear" class="btn danger ghost">清空</button>
+    </div>
+  </main>
+
+  <!-- ░░ 右侧：检查器 + 建议 ░░ -->
+  <aside id="right" class="panel">
+    <div id="inspector" class="inspector">
+      <div class="empty">点选场景里的物品<br>可调位置 / 高度 / 颜色</div>
+    </div>
+    <div id="advice" class="advice"></div>
+  </aside>
+</div>
+
+<!-- 自定义物品对话框 -->
+<dialog id="dlg-item">
+  <form method="dialog" id="form-item">
+    <h3>自定义物品</h3>
+    <p class="hint">按淘宝页面上的尺寸填。做完它就会出现在左边物品库里，并存在浏览器本地。</p>
+    <div class="grid2">
+      <label>名称<input name="name" required placeholder="三层木质阶梯架"></label>
+      <label>分类
+        <select name="cat">
+          <option value="table">桌子底座</option>
+          <option value="riser">展示架 / 抬高</option>
+          <option value="sign">招牌 / 文字</option>
+          <option value="product">货品</option>
+          <option value="light">灯光</option>
+          <option value="deco">装饰 / 氛围</option>
+          <option value="util">杂物 / 收纳</option>
+        </select>
+      </label>
+      <label>宽 W (cm)<input name="w" type="number" value="40" min="1" step="1" required></label>
+      <label>深 D (cm)<input name="d" type="number" value="30" min="1" step="1" required></label>
+      <label>高 H (cm)<input name="h" type="number" value="30" min="1" step="1" required></label>
+      <label>颜色<input name="color" type="color" value="#b98a5a"></label>
+      <label>形状
+        <select name="shape">
+          <option value="box">方块 / 箱体</option>
+          <option value="steps">阶梯（多层）</option>
+          <option value="shelf">开放层架</option>
+          <option value="cyl">圆柱 / 罐</option>
+          <option value="plate">平板 / 托盘</option>
+          <option value="panel">立板 / 网格墙</option>
+          <option value="aframe">A 字架</option>
+          <option value="bowl">碗 / 篮</option>
+        </select>
+      </label>
+      <label>可叠放物品
+        <select name="support"><option value="1">可以（是个平面）</option><option value="0">不可以</option></select>
+      </label>
+    </div>
+    <div class="row-end">
+      <button value="cancel" class="btn ghost">取消</button>
+      <button value="ok" class="btn primary">加入物品库</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-text">
+  <form method="dialog" id="form-text">
+    <h3 id="dlg-text-title">导入布局 JSON</h3>
+    <textarea name="payload" rows="12" spellcheck="false"></textarea>
+    <div class="row-end">
+      <button value="cancel" class="btn ghost">关闭</button>
+      <button value="ok" class="btn primary">确定</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-ask">
+  <form method="dialog" id="form-ask">
+    <h3 id="ask-title">　</h3>
+    <p class="hint" id="ask-hint" hidden></p>
+    <input name="val" type="text" autocomplete="off">
+    <div class="row-end">
+      <button value="cancel" class="btn ghost">取消</button>
+      <button value="ok" class="btn primary">确定</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
