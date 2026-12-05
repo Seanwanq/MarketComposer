@@ -96,6 +96,13 @@ cd /Users/siyuan/Sources/MarketComposer && python3 -m http.server 5178
 1. **自己填**：左下「＋ 自定义物品」，按淘宝页面上的尺寸填宽深高，选个形状和颜色。存在浏览器本地，下次还在。
 2. **让 Claude 做**：把淘宝截图发给 Claude，它会写进 `js/catalog.js`，或者给你一段 JSON 让你用「导入」贴进去。截图里最好能看到尺寸；看不到就说一下大概多大。
 
+## 照片和复盘不上传
+
+仓库是公开的，而 `photos/` 里是现场照片、`logs/` 里是营业额和客单价，
+所以 `.gitignore` 把这两个目录的内容排除了，只留占位的 README 和模板。
+它们还在你本地，照常用 —— 只是不会被 `git add .` 带上去。
+真要传某一份，`git add -f logs/xxx.md`。
+
 ## 复盘循环
 
 1. 摆摊前，在这里排好布局 → `保存` → 按平面图在家里实摆一遍对一下。
@@ -117,8 +124,8 @@ js/presets.js       两个参照方案
 js/store.js         本地存档 + 自定义物品
 js/main.js          界面串联
 layouts/            导出的布局存档（手动放）
-photos/             摆摊现场照片
-logs/               每次摆摊的复盘
+photos/             摆摊现场照片 —— 不进 git
+logs/               每次摆摊的复盘 —— 不进 git
 ```
 
 浏览器控制台里 `MC.dump()` 可以直接拿到当前布局的 JSON，`MC.analyze()` 拿到分析结果。

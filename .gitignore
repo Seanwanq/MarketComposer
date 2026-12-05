@@ -1,3 +1,10 @@
 .DS_Store
 *.swp
 node_modules/
+
+# 摆摊现场照片和复盘记录留在本地：仓库是公开的，
+# 这里面会有现场照片、营业额和客单价。只保留占位的 README / 模板。
+photos/*
+!photos/README.md
+logs/*
+!logs/_模板.md
